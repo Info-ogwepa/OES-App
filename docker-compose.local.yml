@@ -1,0 +1,28 @@
+# Fully local deployment: PostgreSQL, OES API (local mode) and HTTPS proxy on your own server. Nothing requires the internet.
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment: { POSTGRES_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD in .env}", POSTGRES_DB: oes }
+    volumes: [ "./data/postgres:/var/lib/postgresql/data" ]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 5s, retries: 10 }
+  api:
+    build: { context: ., dockerfile: server/Dockerfile }
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      OES_MODE: local
+      DATABASE_URL: "postgres://postgres:${DB_PASSWORD}@db:5432/oes"
+      OES_BACKUP_DIR: /backups
+      OES_BACKUP_EVERY_HOURS: 6
+      OES_FILES_DIR: /files
+      TRUST_PROXY: 1
+    volumes: [ "./data/backups:/backups", "./data/files:/files" ]   # mount backups to off-machine storage when available
+    depends_on: { db: { condition: service_healthy } }
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["443:443", "80:80"]
+    volumes: [ "./Caddyfile:/etc/caddy/Caddyfile", "./data/caddy:/data" ]
+    depends_on: [api]

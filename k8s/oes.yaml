@@ -1,0 +1,104 @@
+# Kubernetes (or K3s on your own hardware). Apply: kubectl apply -f k8s/oes.yaml  (edit the Secret first).
+apiVersion: v1
+kind: Namespace
+metadata: { name: oes }
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: oes-secrets, namespace: oes }
+type: Opaque
+stringData:
+  JWT_SECRET: "CHANGE-ME-long-random"
+  OES_ENC_KEY: "CHANGE-ME-another-long-random"
+  DB_PASSWORD: "CHANGE-ME"
+  DATABASE_URL: "postgres://postgres:CHANGE-ME@oes-db:5432/oes"
+  OES_REPLICATION_KEY: "CHANGE-ME-16-chars-min"
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: oes-db, namespace: oes }
+spec:
+  serviceName: oes-db
+  replicas: 1
+  selector: { matchLabels: { app: oes-db } }
+  template:
+    metadata: { labels: { app: oes-db } }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          env:
+            - { name: POSTGRES_DB, value: oes }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: oes-secrets, key: DB_PASSWORD } } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe: { exec: { command: ["pg_isready", "-U", "postgres"] }, periodSeconds: 5 }
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: ["ReadWriteOnce"], resources: { requests: { storage: 20Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: oes-db, namespace: oes }
+spec: { selector: { app: oes-db }, ports: [{ port: 5432 }], clusterIP: None }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: oes-backups, namespace: oes }
+spec: { accessModes: ["ReadWriteOnce"], resources: { requests: { storage: 20Gi } } }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: oes-files, namespace: oes }
+spec: { accessModes: ["ReadWriteOnce"], resources: { requests: { storage: 50Gi } } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: oes-api, namespace: oes }
+spec:
+  replicas: 1            # keep at 1 until the Socket.IO Redis adapter is added (chat rooms are in-process)
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: oes-api } }
+  template:
+    metadata: { labels: { app: oes-api } }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000 }
+      containers:
+        - name: api
+          image: oes-api:latest            # build and push: docker build -f server/Dockerfile -t <registry>/oes-api .
+          envFrom: [{ secretRef: { name: oes-secrets } }]
+          env:
+            - { name: NODE_ENV, value: production }
+            - { name: OES_MODE, value: local }
+            - { name: OES_BACKUP_DIR, value: /backups }
+            - { name: OES_FILES_DIR, value: /files }
+            - { name: TRUST_PROXY, value: "1" }
+          ports: [{ containerPort: 3000 }]
+          readinessProbe: { httpGet: { path: /health, port: 3000 }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /health, port: 3000 }, initialDelaySeconds: 20, periodSeconds: 15 }
+          resources: { requests: { cpu: 250m, memory: 256Mi }, limits: { memory: 1Gi } }
+          volumeMounts: [{ name: backups, mountPath: /backups }, { name: files, mountPath: /files }]
+      volumes:
+        - { name: backups, persistentVolumeClaim: { claimName: oes-backups } }
+        - { name: files, persistentVolumeClaim: { claimName: oes-files } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: oes-api, namespace: oes }
+spec: { selector: { app: oes-api }, ports: [{ port: 80, targetPort: 3000 }] }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: oes
+  namespace: oes
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"      # long-lived WebSocket connections
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls: [{ hosts: [oes.example.local], secretName: oes-tls }]
+  rules:
+    - host: oes.example.local
+      http: { paths: [{ path: /, pathType: Prefix, backend: { service: { name: oes-api, port: { number: 80 } } } }] }

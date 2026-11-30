@@ -1,0 +1,3 @@
+create table notifications(id uuid primary key, tenant_id text not null, user_id uuid, title text not null, body text not null default '', read boolean not null default false, created_at timestamptz not null default now());
+create index notif_u on notifications(tenant_id, user_id, created_at);
+create table payments(id uuid primary key, tenant_id text not null, module text not null, record_id uuid not null, amount_minor bigint not null check (amount_minor > 0), currency text not null, provider text not null, provider_ref text not null unique, status text not null default 'pending', created_at timestamptz not null default now(), settled_at timestamptz);

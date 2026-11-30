@@ -1,0 +1,52 @@
+# "Virtual servers" for every OES service that needs a server. One host or VM runs them as isolated containers.
+# docker compose -f docker-compose.virtual.yml --env-file .env up -d --build
+# Services: db (PostgreSQL), api (OES API + web app + realtime), proxy (HTTPS), livekit (video SFU), ollama (local AI), plus bind-mounted backups.
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment: { POSTGRES_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD}", POSTGRES_DB: oes }
+    volumes: [ "./data/postgres:/var/lib/postgresql/data" ]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 5s, retries: 12 }
+    networks: [internal]
+  api:
+    build: { context: ., dockerfile: server/Dockerfile }
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: "postgres://postgres:${DB_PASSWORD}@db:5432/oes"
+      OES_BACKUP_DIR: /backups
+      OES_BACKUP_EVERY_HOURS: 6
+      OES_FILES_DIR: /files
+      LOCAL_LLM_URL: "http://ollama:11434/v1"
+      LIVEKIT_URL: "${LIVEKIT_PUBLIC_URL:-wss://oes.local:7880}"
+      LIVEKIT_API_KEY: "${LIVEKIT_API_KEY:-oeskey}"
+      LIVEKIT_API_SECRET: "${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET (32+ chars)}"
+      TRUST_PROXY: 1
+    volumes: [ "./data/backups:/backups", "./data/files:/files" ]
+    depends_on: { db: { condition: service_healthy } }
+    networks: [internal, edge]
+    # NOTE: run ONE api instance per node. Chat rooms live in process memory; scale out only after adding the Socket.IO Redis adapter (see docs/VIRTUALIZATION.md).
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["443:443", "80:80"]
+    volumes: [ "./Caddyfile:/etc/caddy/Caddyfile", "./data/caddy:/data" ]
+    depends_on: [api]
+    networks: [edge]
+  livekit:
+    image: livekit/livekit-server:latest
+    restart: unless-stopped
+    command: ["--config", "/etc/livekit.yaml"]
+    environment: { LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-oeskey}: ${LIVEKIT_API_SECRET}" }
+    volumes: [ "./livekit.yaml:/etc/livekit.yaml:ro" ]
+    ports: ["7880:7880", "7881:7881", "50000-50100:50000-50100/udp"]
+    networks: [edge]
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes: [ "./data/ollama:/root/.ollama" ]     # then: docker compose exec ollama ollama pull llama3.1
+    networks: [internal]
+    # For GPU: add  deploy: { resources: { reservations: { devices: [ { capabilities: [gpu] } ] } } }
+networks: { internal: { internal: true }, edge: {} }

@@ -1,0 +1,25 @@
+# Two-branch demo on one host: each branch has its own database and server and they replicate to each other.
+# In real life run one stack per site and point OES_PEERS at the other site's address over your fibre/VPN link.
+# docker compose -f docker-compose.branches.yml up --build   (branch A: :3001, branch B: :3002)
+x-api: &api
+  build: { context: ., dockerfile: server/Dockerfile }
+  environment: &env
+    NODE_ENV: production
+    JWT_SECRET: "${JWT_SECRET:?same value on every branch}"
+    OES_REPLICATION_KEY: "${OES_REPLICATION_KEY:?16+ characters, same on every branch}"
+    OES_SYNC_SECONDS: 5
+services:
+  db-a: { image: postgres:16, environment: { POSTGRES_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD}", POSTGRES_DB: oes }, volumes: ["./data/branch-a:/var/lib/postgresql/data"] }
+  db-b: { image: postgres:16, environment: { POSTGRES_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD}", POSTGRES_DB: oes }, volumes: ["./data/branch-b:/var/lib/postgresql/data"] }
+  branch-a:
+    <<: *api
+    environment: { <<: *env, OES_NODE_ID: branch-a, OES_PEERS: "http://branch-b:3000", DATABASE_URL: "postgres://postgres:${DB_PASSWORD}@db-a:5432/oes", OES_FILES_DIR: /files }
+    volumes: ["./data/files-a:/files"]
+    ports: ["3001:3000"]
+    depends_on: [db-a]
+  branch-b:
+    <<: *api
+    environment: { <<: *env, OES_NODE_ID: branch-b, OES_PEERS: "http://branch-a:3000", DATABASE_URL: "postgres://postgres:${DB_PASSWORD}@db-b:5432/oes", OES_FILES_DIR: /files }
+    volumes: ["./data/files-b:/files"]
+    ports: ["3002:3000"]
+    depends_on: [db-b]

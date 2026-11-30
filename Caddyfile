@@ -1,0 +1,6 @@
+# Local HTTPS with Caddy's internal CA. Install Caddy's root certificate on staff devices once (see docs/LOCAL-DEPLOYMENT.md).
+# HTTPS is required for installing the PWA, offline mode (service worker), camera and microphone on devices other than localhost.
+oes.local, :443 {
+	tls internal
+	reverse_proxy api:3000
+}

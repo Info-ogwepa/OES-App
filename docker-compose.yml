@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD in .env}", POSTGRES_DB: oes }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 5s, retries: 10 }
+  api:
+    build: { context: ., dockerfile: server/Dockerfile }
+    env_file: .env
+    environment:
+      DATABASE_URL: "postgres://postgres:${DB_PASSWORD}@db:5432/oes"
+      NODE_ENV: production
+      OES_FILES_DIR: /app/files
+      OES_BACKUP_DIR: /backups
+    depends_on: { db: { condition: service_healthy } }
+    ports: ["3000:3000"]
+    volumes: [files:/app/files, backups:/backups]
+volumes: { pgdata: {}, files: {}, backups: {} }
