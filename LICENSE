@@ -1,21 +1,160 @@
-MIT License
+OGWEPA PROPRIETARY SOFTWARE LICENSE
 
-Copyright (c) 2026 Ogwepa
+Copyright (c) 2026 Ogwepa. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+NOTICE: THIS SOFTWARE IS PROPRIETARY AND CONFIDENTIAL. IT IS NOT OPEN SOURCE
+SOFTWARE AND IS NOT LICENSED FOR PUBLIC USE. ACCESS TO OR VIEWING OF THIS
+SOURCE CODE, INCLUDING ON GITHUB OR ANY OTHER PLATFORM, DOES NOT GRANT ANY
+LICENSE OR RIGHT OF ANY KIND.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. DEFINITIONS
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+1.1 "Ogwepa" means Ogwepa [full legal entity name and registered address to
+    be inserted], together with its successors and assigns.
+
+1.2 "Software" means the Ogwepa Enterprise Solution (OES), including all
+    source code, object code, modules, scripts, databases, schemas, user
+    interfaces, designs, prototypes, algorithms, documentation, product
+    requirements documents, updates, and derivative works, in any form or
+    medium.
+
+1.3 "You" means any individual or entity that accesses, views, downloads,
+    clones, forks, or otherwise obtains a copy of the Software.
+
+1.4 "Authorized Agreement" means a written agreement signed by an authorized
+    representative of Ogwepa that expressly grants You rights in the
+    Software.
+
+2. OWNERSHIP
+
+The Software is, and shall remain, the exclusive property of Ogwepa. All
+right, title, and interest in and to the Software, including all copyrights,
+trade secrets, trademarks, patents, and other intellectual property rights,
+are and shall remain vested in Ogwepa. No title or ownership rights are
+transferred to You by this License or by any access to the Software.
+
+3. NO LICENSE GRANTED
+
+3.1 Except as expressly provided in an Authorized Agreement, no license or
+    other right, whether express, implied, by estoppel, or otherwise, is
+    granted to You under any intellectual property right of Ogwepa.
+
+3.2 The public availability of the Software on any platform, including
+    GitHub, does not constitute a license, waiver, or abandonment of any
+    right, and does not make the Software open source or publicly licensed.
+
+4. RESTRICTIONS
+
+Without the prior written permission of Ogwepa, You shall not, in whole or
+in part:
+
+(a) use, run, deploy, or operate the Software for any purpose, whether
+    commercial, non-commercial, personal, educational, or internal;
+(b) copy, reproduce, fork, or mirror the Software;
+(c) modify, adapt, translate, or create derivative works based on the
+    Software;
+(d) merge the Software with, or incorporate it into, any other software or
+    product;
+(e) publish, distribute, sublicense, sell, rent, lease, lend, or otherwise
+    make the Software available to any third party;
+(f) reverse engineer, decompile, or disassemble the Software, or attempt to
+    derive its source code, structure, or algorithms, except to the extent
+    such restriction is prohibited by applicable law;
+(g) use the Software, or any part of it, to build, train, or improve any
+    competing product or service, or any machine learning or artificial
+    intelligence model;
+(h) remove, alter, or obscure any copyright, proprietary, or confidentiality
+    notice contained in the Software; or
+(i) assist, permit, or encourage any third party to do any of the above.
+
+5. CONFIDENTIALITY
+
+The Software contains trade secrets and confidential information of Ogwepa.
+You shall hold the Software in strict confidence, shall not disclose it to
+any third party, and shall protect it with at least the same degree of care
+You use to protect Your own confidential information, and no less than
+reasonable care.
+
+6. PERMITTED USE
+
+Any use of the Software requires an Authorized Agreement. Where an Authorized
+Agreement exists, Your rights are limited strictly to those expressly stated
+in it, and this License applies to everything not expressly granted. To
+request permission, contact Ogwepa at [contact email to be inserted].
+
+7. CONTRIBUTIONS AND FEEDBACK
+
+Unless otherwise agreed in writing, any contribution, suggestion, or feedback
+You submit regarding the Software is assigned to Ogwepa, and You hereby
+assign to Ogwepa all right, title, and interest in it, to the fullest extent
+permitted by law. Submitting a contribution does not entitle You to any
+right in the Software or to any compensation.
+
+8. THIRD-PARTY COMPONENTS
+
+The Software may incorporate third-party or open source components, which
+remain subject to their own license terms. Nothing in this License limits
+Your rights under those third-party licenses with respect to those
+components alone, and nothing in them grants You any right in the remainder
+of the Software.
+
+9. TERMINATION
+
+Any right or permission that Ogwepa may grant You is revocable at Ogwepa's
+sole discretion, subject to the terms of any Authorized Agreement. Upon any
+unauthorized use, or upon written notice from Ogwepa, You shall immediately
+cease all use of the Software and permanently delete or destroy all copies in
+Your possession or control. Sections 2, 3, 4, 5, 7, 10, 11, 12, and 13 survive
+termination.
+
+10. DISCLAIMER OF WARRANTY
+
+THE SOFTWARE IS PROVIDED "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS, IMPLIED, OR STATUTORY, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND
+NON-INFRINGEMENT. OGWEPA DOES NOT WARRANT THAT THE SOFTWARE WILL BE
+ERROR-FREE, SECURE, OR UNINTERRUPTED.
+
+11. LIMITATION OF LIABILITY
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL OGWEPA
+OR ITS OFFICERS, DIRECTORS, EMPLOYEES, OR AFFILIATES BE LIABLE FOR ANY CLAIM,
+DAMAGES, OR OTHER LIABILITY, INCLUDING ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, WHETHER IN AN ACTION OF
+CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR IN CONNECTION WITH THE
+SOFTWARE OR ITS USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+12. REMEDIES AND ENFORCEMENT
+
+You acknowledge that unauthorized use or disclosure of the Software would
+cause Ogwepa irreparable harm for which monetary damages would be an
+inadequate remedy. Ogwepa shall therefore be entitled to seek injunctive or
+other equitable relief, without the requirement to post a bond, in addition
+to all other remedies available at law or in equity, including recovery of
+its reasonable legal fees and costs.
+
+13. GENERAL
+
+13.1 Governing Law. This License is governed by the laws of [jurisdiction to
+     be inserted], without regard to its conflict of laws principles.
+
+13.2 Venue. The courts of [jurisdiction to be inserted] shall have exclusive
+     jurisdiction over any dispute arising out of or relating to this
+     License.
+
+13.3 Severability. If any provision of this License is held unenforceable,
+     the remaining provisions shall remain in full force and effect.
+
+13.4 No Waiver. Ogwepa's failure to enforce any right or provision is not a
+     waiver of that right or provision.
+
+13.5 Entire Agreement. This License, together with any Authorized Agreement,
+     constitutes the entire agreement regarding the Software and supersedes
+     all prior understandings. In the event of conflict, the Authorized
+     Agreement controls.
+
+13.6 Amendment. This License may be amended only by a written instrument
+     signed by an authorized representative of Ogwepa.
+
+For permission requests or licensing inquiries, contact:
+Ogwepa, [contact email to be inserted]
