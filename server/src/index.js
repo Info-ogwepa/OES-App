@@ -1,4 +1,5 @@
 import express from 'express';
+import { existsSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -73,8 +74,8 @@ export function createApp() {
     });
   }));
   api.get('/organization', auth, h(async (q, r) => {
-    const x = (await query('select id,name,logo_url "logoUrl",accent,locale,currency,call_recording "callRecording" from tenants where id=$1', [q.tenant.id])).rows[0];
-    r.json({ id: x.id, name: x.name || 'Ogwepa Enterprise Solution', logoUrl: x.logo_url || null, accent: x.accent || '#245c47', locale: x.locale || 'en', currency: x.currency || 'NGN', callRecording: x.call_recording === true || x.call_recording === 'true' || x.call_recording === 1 });
+    const x = (await query('select id,name,logo_url "logoUrl",accent,locale,currency,time_zone "timeZone",call_recording "callRecording" from tenants where id=$1', [q.tenant.id])).rows[0];
+    r.json({ id: x.id, name: x.name || 'Ogwepa Enterprise Solution', logoUrl: x.logo_url || null, accent: x.accent || '#245c47', locale: x.locale || 'en', currency: x.currency || 'NGN', timeZone: x.timeZone || 'UTC', callRecording: x.call_recording === true || x.call_recording === 'true' || x.call_recording === 1 });
   }));
   api.patch('/modules/:id', auth, requirePerm('admin:modules'), h(async (q, r) => {
     const { active } = z.object({ active: z.boolean() }).parse(q.body); if (!MODULES.some(m => m.id === q.params.id)) return r.status(404).json({ title: 'Unknown module', status: 404 });
@@ -106,7 +107,9 @@ export function createApp() {
     r.json({ url, token, room }); }));
   api.use(replication); api.use(publicRoutes); api.use(publicFiles); api.use(files); api.use(admin); api.use(ops2); api.use(sync, insights); api.use(payments); api.use(resources);
   app.use('/api/v1', api);
-  app.use(express.static(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../web')));
+  const webPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../web');
+  const builtWebPath = path.join(webPath, 'dist');
+  app.use(express.static(existsSync(builtWebPath) ? builtWebPath : webPath));
   app.use(errors); return app;
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

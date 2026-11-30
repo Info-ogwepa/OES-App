@@ -8,13 +8,42 @@ export default function make({ has, z, fail, find, lock, adjustStock, today, add
     cms: z.object({ slug: z.string().regex(/^[a-z0-9-]+$/), body: z.string().default(''), publishAt: date.optional() }),
     rest: z.object({ table: z.string(), items: z.array(z.object({ name: z.string(), qty: int.positive(), price: int.min(0) })).min(1) }),
     hr: z.discriminatedUnion('kind', [kind('employee', { email: z.string().email(), salary: int.positive() }), kind('leave', { employee: z.string().email(), from: date, to: date }), kind('payroll', { month: z.string().regex(/^\d{4}-\d{2}$/) })]),
-    pm: z.object({ assignee: z.string().optional(), estimateH: int.positive().optional(), dependsOn: z.string().optional() }),
+    pm: z.object({
+      assignee: z.string().trim().min(1).max(160).optional(),
+      estimateH: int.positive().optional(),
+      dependsOn: z.string().optional(),
+      description: z.string().max(2000).optional(),
+      priority: z.enum(['low', 'normal', 'high', 'urgent']).default('normal'),
+      startDate: date.optional(),
+      dueDate: date.optional(),
+      milestone: z.string().trim().min(1).max(120).optional(),
+    }).superRefine((task, context) => {
+      if (task.startDate && task.dueDate && task.dueDate < task.startDate) {
+        context.addIssue({ code: 'custom', path: ['dueDate'], message: 'Due date must be on or after the start date' });
+      }
+    }),
     re: z.discriminatedUnion('kind', [kind('property', { address: z.string(), rent: int.positive() }), kind('lease', { property: z.string(), tenant: z.string(), start: date, end: date, rent: int.positive().optional() })]),
     fleet: z.discriminatedUnion('kind', [kind('vehicle', { plate: z.string(), odometer: int.min(0).default(0), lastService: int.min(0).default(0), serviceEvery: int.positive().default(10000) }), kind('trip', { plate: z.string(), driver: z.string(), distanceKm: int.positive() })]),
     mfg: z.discriminatedUnion('kind', [kind('bom', { product: z.string(), components: z.array(z.object({ sku: z.string(), qty: int.positive() })).min(1) }), kind('workorder', { product: z.string(), qty: int.positive() })]),
     mem: z.discriminatedUnion('kind', [kind('member', { email: z.string().email(), tier: z.string().default('none'), totalGiven: int.min(0).default(0) }), kind('donation', { member: z.string().email(), amount: int.positive(), fund: z.string().default('general') })]),
   };
   const tier = (t) => (t >= 1000000 ? 'gold' : t >= 250000 ? 'silver' : t >= 50000 ? 'bronze' : 'none');
+  const validateDependency = async (c, currentId) => {
+    if (c.data.kind || !c.data.dependsOn) return;
+    if (currentId && c.data.dependsOn === currentId) throw fail(422, 'A task cannot depend on itself');
+    const dependency = (await c.q(`select id,status from records where id::text=$1 and tenant_id=$2 and module='pm' and data->>'kind' is null for update`, [c.data.dependsOn, c.tenant.id])).rows[0];
+    if (!dependency) throw fail(422, 'Unknown task dependency');
+    if (!currentId) return;
+    const cycle = (await c.q(`with recursive task_chain(id,depends_on) as (
+      select id::text,data->>'dependsOn' from records
+      where id::text=$1 and tenant_id=$2 and module='pm' and data->>'kind' is null
+      union
+      select parent.id::text,parent.data->>'dependsOn' from records parent
+      join task_chain child on parent.id::text=child.depends_on
+      where parent.tenant_id=$2 and parent.module='pm' and parent.data->>'kind' is null
+    ) select 1 from task_chain where id=$3 limit 1`, [c.data.dependsOn, c.tenant.id, currentId])).rows.length;
+    if (cycle) throw fail(422, 'Task dependencies cannot contain a cycle');
+  };
   const consume = async (c) => { const b = (await find(c.q, c, `data->>'kind'='bom' and data->>'product'=$3`, [c.data.product]))[0]; for (const k of b.data.components) await adjustStock(c.q, c.tenant.id, k.sku, -k.qty * c.data.qty); c.data.consumed = true; };
   const hooks = {
     crm: {
@@ -81,9 +110,15 @@ export default function make({ has, z, fail, find, lock, adjustStock, today, add
       },
     },
     pm: {
-      async create(c) { if (c.data.dependsOn && !(await c.q(`select 1 from records where id::text=$1 and tenant_id=$2 and module='pm'`, [c.data.dependsOn, c.tenant.id])).rows.length) throw fail(422, 'Unknown dependency'); },
+      async create(c) { await validateDependency(c); },
+      async update(c) { await validateDependency(c, c.rec.id); },
+      async remove(c) {
+        if (c.rec.data.kind) return;
+        const dependent = (await c.q(`select title from records where tenant_id=$1 and module='pm' and data->>'kind' is null and data->>'dependsOn'=$2 limit 1`, [c.tenant.id, c.rec.id])).rows[0];
+        if (dependent) throw fail(409, `Cannot delete this task; "${dependent.title}" depends on it`);
+      },
       async status(c) {
-        if (c.status >= 1 && c.data.dependsOn) { const d = (await c.q(`select title,status from records where id::text=$1 and tenant_id=$2`, [c.data.dependsOn, c.tenant.id])).rows[0]; if (d && d.status !== 2) throw fail(409, `Blocked by "${d.title}"`); }
+        if (c.status >= 1 && c.data.dependsOn) { const d = (await c.q(`select title,status from records where id::text=$1 and tenant_id=$2 and module='pm' and data->>'kind' is null for update`, [c.data.dependsOn, c.tenant.id])).rows[0]; if (!d) throw fail(409, 'Task dependency no longer exists'); if (d.status !== 2) throw fail(409, `Blocked by "${d.title}"`); }
         if (c.status === 2) c.data.completedAt = today();
       },
     },

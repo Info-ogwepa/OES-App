@@ -34,13 +34,22 @@ test('School, CMS, restaurant, project rules', async () => {
   assert.equal((await patch('sis', st.id, a.token, { status: 2 })).status, 409, 'cannot graduate without results');
   assert.equal((await mk('sis', a.token, 'Maths', { kind: 'result', studentId: 'S1', subject: 'Maths', score: 72 })).json.data.grade, 'A'); assert.equal((await mk('sis', a.token, 'Maths again', { kind: 'result', studentId: 'S1', subject: 'Maths', score: 50 })).status, 409);
   await patch('sis', st.id, a.token, { status: 1 }); const g = await patch('sis', st.id, a.token, { status: 2 }); assert.equal(g.status, 200); assert.equal(g.json.data.average, 72);
-  const pg = (await mk('cms', a.token, 'Home', { slug: 'home', body: 'Hi' })).json; assert.equal((await mk('cms', a.token, 'Home2', { slug: 'home' })).status, 409); assert.equal((await patch('cms', pg.id, a.token, { status: 1 })).status, 409, 'needs publishAt');
+  const pg = (await mk('cms', a.token, 'Home', { slug: 'home', body: 'Hi' })).json; assert.equal((await mk('cms', a.token, 'Home2', { slug: 'home' })).status, 409); assert.equal((await call('/api/v1/cms/records?kind=page', { token: a.token })).json.total, 1, 'page queue includes untyped CMS records'); assert.equal((await patch('cms', pg.id, a.token, { status: 1 })).status, 409, 'needs publishAt');
   const p2 = (await mk('cms', a.token, 'About', { slug: 'about', publishAt: '2099-01-01' })).json; assert.equal((await patch('cms', p2.id, a.token, { status: 1 })).status, 200);
-  const o = await mk('rest', a.token, 'Order T1', { table: 'T1', items: [{ name: 'Jollof', qty: 2, price: 3000 }] }); assert.equal(o.json.data.total, 6600); assert.equal((await mk('rest', a.token, 'Order T1b', { table: 'T1', items: [{ name: 'Tea', qty: 1, price: 500 }] })).status, 409);
+  const o = await mk('rest', a.token, 'Order T1', { table: 'T1', items: [{ name: 'Jollof', qty: 2, price: 3000 }] }); assert.equal(o.json.data.total, 6600); assert.equal((await call('/api/v1/rest/records?kind=order', { token: a.token })).json.total, 1, 'orders are distinct from typed menu items'); assert.equal((await mk('rest', a.token, 'Order T1b', { table: 'T1', items: [{ name: 'Tea', qty: 1, price: 500 }] })).status, 409);
   await patch('rest', o.json.id, a.token, { status: 1 }); await patch('rest', o.json.id, a.token, { status: 2 }); assert.equal((await mk('rest', a.token, 'Order T1c', { table: 'T1', items: [{ name: 'Tea', qty: 1, price: 500 }] })).status, 201, 'table free after served');
-  const t1 = (await mk('pm', a.token, 'Design', {})).json, t2 = (await mk('pm', a.token, 'Build', { dependsOn: t1.id })).json;
+  assert.equal((await mk('pm', a.token, 'Invalid schedule', { startDate: '2099-02-02', dueDate: '2099-02-01' })).status, 400, 'due date cannot precede start date');
+  const t1 = (await mk('pm', a.token, 'Design', { estimateH: 4, startDate: '2099-01-01', dueDate: '2099-01-05', priority: 'high' })).json, t2 = (await mk('pm', a.token, 'Build', { estimateH: 6, dependsOn: t1.id })).json;
   assert.equal((await patch('pm', t2.id, a.token, { status: 1 })).status, 409, 'blocked by dependency'); assert.equal((await call('/api/v1/pm/progress', { token: a.token })).json.blocked, 1);
-  await patch('pm', t1.id, a.token, { status: 1 }); await patch('pm', t1.id, a.token, { status: 2 }); assert.equal((await patch('pm', t2.id, a.token, { status: 1 })).status, 200); assert.equal((await call('/api/v1/pm/progress', { token: a.token })).json.percent, 50);
+  await patch('pm', t1.id, a.token, { status: 1 }); await patch('pm', t1.id, a.token, { status: 2 }); assert.equal((await patch('pm', t2.id, a.token, { status: 1 })).status, 200);
+  const t3 = (await mk('pm', a.token, 'Review', { dependsOn: t2.id })).json;
+  assert.equal((await call('/api/v1/pm/records?kind=task', { token: a.token })).json.total, 3, 'task page excludes timesheets and includes untyped task records');
+  assert.equal((await patch('pm', t1.id, a.token, { data: { dependsOn: t3.id } })).status, 422, 'dependency updates cannot create cycles');
+  assert.equal((await call(`/api/v1/pm/records/${t1.id}`, { method: 'DELETE', token: a.token })).status, 409, 'tasks with dependents cannot be deleted');
+  assert.equal((await mk('pm', a.token, 'Build time', { kind: 'timesheet', task: t2.id, hours: 2, date: '2099-01-02' })).status, 201);
+  const projectProgress = (await call('/api/v1/pm/progress', { token: a.token })).json;
+  assert.deepEqual([projectProgress.total, projectProgress.percent, projectProgress.plannedHours, projectProgress.loggedHours, projectProgress.tasks.find(task => task.id === t1.id).priority], [3, 33, 10, 2, 'high']);
+  assert.equal(projectProgress.tasks.find(task => task.id === t2.id).loggedH, 2);
 });
 
 test('HR leave + payroll, real estate, fleet, manufacturing, membership rules', async () => {

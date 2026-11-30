@@ -1,5 +1,5 @@
 // Module manifest: one entry registers a whole management system (tile, API, permissions, chat scope, AI tools).
-const def = (id, icon, name, cat, desc, statuses, customer = false) => ({ id, icon, name, cat, desc, statuses, customer });
+const def = (id, icon, name, cat, desc, statuses, customer = false) => ({ id, page: `/#/modules/${id}`, icon, name, cat, desc, statuses, customer });
 export const MODULES = [
   def('crm','🤝','CRM','Customer','Leads, cases, pipelines',['New','Contacted','Won'],true),
   def('dms','🗂️','Documents','Documents','Files, versions, AI filing',['Draft','Review','Approved']),

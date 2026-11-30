@@ -51,9 +51,26 @@ RBAC, audit log, live chat + presence + typing, WebRTC signalling for video, and
 - **Hospital department navigation:** departments are grouped in an accessible dropdown with standard clinical/administrative workspaces and organization-defined departments.
 - **Organization-level customization across all 22 modules:** admins can add typed custom fields, rename existing workflow stages, and choose shared dashboard summaries. Settings are tenant-scoped, permission-checked, audited, and custom-field values are validated by the API.
 
+## v0.12 additions
+- **React module workspaces:** each of the 22 management systems has a standalone React component in `web/src/modules/` with its own workspace properties, sections and links. Shared forms and API-backed operations remain connected to the existing backend. Direct module links use `/#/modules/{id}`.
+- **Vite frontend build:** `web/` builds into `web/dist`; Docker builds the React frontend before packaging the Express server.
+
+## v0.13 additions
+- **Regional formatting:** organization admins can set a supported locale, ISO currency and IANA time zone. Shared dashboards and record history format numbers, money and dates consistently. Currency settings change display only; they do not convert amounts or change the existing minor-unit accounting model. UI labels remain English.
+- **Accessible workspace state:** module navigation exposes its active page through pressed/current state for assistive technology.
+
+## v0.14 additions
+- **Operational workspaces:** Pharmacy, School Information, Restaurant, Real Estate, Manufacturing, Membership, Inventory, Hotel, Helpdesk, Fleet, Finance, Events, Estate, Content Management and Document Management now include module-specific dashboards with API-backed metrics, workflow queues, recent records and refresh controls.
+- **Workflow views and actions:** CMS separates editorial pages by scheduled and published status; DMS includes governance and approval views. Other workspaces expose their module record queues and existing operational actions, including dispensing, stock adjustment, bill splitting, hotel folio charges, fleet reporting, SLA escalation, CMS revisions and estate ledgers.
+- **Structured entry and filtering:** module-specific forms map fields to the existing backend record shapes, and record-type filters support CMS pages, Helpdesk tickets, restaurant orders and inventory items.
+- **Verification:** `cd server && npm test` runs backend workflow and filter regression tests; `cd web && npm test` checks frontend formatting; `cd web && npm run build` builds the React app.
+
 ## Run
-    cd server && npm install && JWT_SECRET=change-me npm start      # http://localhost:3000
+    cd web && npm install && npm run build
+    cd web && npm test
+    cd ../server && npm install && JWT_SECRET=change-me npm start    # http://localhost:3000
     npm test                                                          # end-to-end smoke test
+For frontend development, run the API with `cd server && npm start`, then run `cd web && npm run dev`; Vite proxies `/api` and Socket.IO to port 3000.
 Set `OES_PGDATA=./pgdata` to persist local PGlite data for development. Docker: `docker build -f server/Dockerfile -t oes .`
 
 ## What exists (v0.2)

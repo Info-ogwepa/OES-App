@@ -168,10 +168,15 @@ test('live chat, presence, video signalling and live notifications', async () =>
 
 test('organization branding and browser push subscriptions', async () => {
   const a = await reg('brand1', 'brand@brand.io');
-  const org = (await call('/api/v1/admin/organization', { method: 'PATCH', token: a.token, body: { name: 'Acme OES', accent: '#123456', locale: 'en-NG', currency: 'NGN', callRecording: true } })).json;
+  const org = (await call('/api/v1/admin/organization', { method: 'PATCH', token: a.token, body: { name: 'Acme OES', accent: '#123456', locale: 'en-GB', currency: 'GBP', timeZone: 'Europe/London', callRecording: true } })).json;
   assert.equal(org.name, 'Acme OES'); assert.equal(org.accent, '#123456');
+  assert.equal(org.timeZone, 'Europe/London');
   const visible = (await call('/api/v1/organization', { token: a.token })).json;
   assert.equal(visible.name, 'Acme OES');
+  assert.equal(visible.timeZone, 'Europe/London');
+  assert.equal((await call('/api/v1/admin/organization', { method: 'PATCH', token: a.token, body: { timeZone: 'Not/A_Timezone' } })).status, 400);
+  assert.equal((await call('/api/v1/admin/organization', { method: 'PATCH', token: a.token, body: { locale: 'zz-ZZ' } })).status, 400);
+  assert.equal((await call('/api/v1/admin/organization', { method: 'PATCH', token: a.token, body: { currency: 'XYZ' } })).status, 400);
   assert.equal((await call('/api/v1/push/subscribe', { method: 'POST', token: a.token, body: { endpoint: 'https://push.example/subscription', keys: { p256dh: 'key', auth: 'auth' } } })).status, 201);
   assert.equal((await call('/api/v1/push/unsubscribe', { method: 'POST', token: a.token, body: { endpoint: 'https://push.example/subscription' } })).status, 204);
 });

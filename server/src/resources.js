@@ -16,7 +16,17 @@ const SORTS = { created: 'created_at', updated: 'updated_at', title: 'title', st
 function where({ tenant, user, mod, kind, status, q, from, to }) {
   if (!has(user, `${mod.id}:read`)) throw fail(403, 'Forbidden');
   const p = [tenant.id, mod.id]; let w = 'tenant_id=$1 and module=$2'; const add = (sql, v) => { p.push(v); w += ' and ' + sql.replace('?', '$' + p.length); };
-  if (user.ownOnly) add(mod.id === 'estate' ? `(owner_id=? or data->>'kind' in ('notice','amenity','poll'))` : 'owner_id=?', user.sub); if (kind) add(`data->>'kind'=?`, String(kind)); if (status !== undefined && status !== '' && !Number.isNaN(Number(status))) add('status=?', Number(status));
+  if (user.ownOnly) add(mod.id === 'estate' ? `(owner_id=? or data->>'kind' in ('notice','amenity','poll'))` : 'owner_id=?', user.sub);
+  if (kind) {
+    const alias = String(kind);
+    if (mod.id === 'pm' && alias === 'task') w += ` and data->>'kind' is null`;
+    else if (mod.id === 'cms' && alias === 'page') w += ` and coalesce(data->>'kind','page')='page'`;
+    else if (mod.id === 'help' && alias === 'ticket') w += ` and coalesce(data->>'kind','ticket')='ticket'`;
+    else if (mod.id === 'rest' && alias === 'order') w += ` and coalesce(data->>'kind','order') in ('order','table')`;
+    else if (mod.id === 'inv' && alias === 'item') w += ` and coalesce(data->>'kind','item')='item'`;
+    else add(`data->>'kind'=?`, alias);
+  }
+  if (status !== undefined && status !== '' && !Number.isNaN(Number(status))) add('status=?', Number(status));
   if (q) { p.push('%' + String(q).replace(/[\\%_]/g, '\\$&') + '%'); w += ` and (title ilike $${p.length} or detail ilike $${p.length} or data::text ilike $${p.length})`; }
   if (from && !Number.isNaN(Date.parse(from))) add('created_at>=?', from); if (to && !Number.isNaN(Date.parse(to))) add('created_at<=?', to); w += extraWhere(user, mod.id); return { w, p };
 }
@@ -78,13 +88,58 @@ resources.get('/:mod/records/:rid', h(async (q, r) => { const x = (await listRec
 resources.patch('/:mod/records/:rid', modPerm('update'), h(async (q, r) => r.json(await updateRecord({ ...ctxOf(q), id: q.params.rid, input: q.body }))));
 export async function deleteRecord({ tenant, user, mod, id }) {
   if (!has(user, `${mod.id}:delete`)) throw fail(403, 'Forbidden');
-  const rec = (await query('select * from records where id::text=$1 and tenant_id=$2 and module=$3', [id, tenant.id, mod.id])).rows[0]; if (!rec || !rowVisible(user, rec)) throw fail(404, 'Not found');
-  if (rec.data.paid) throw fail(409, 'Paid records cannot be deleted'); if (mod.id === 'hosp' && rec.data.kind === 'patient' && rec.status === 1) throw fail(409, 'Admitted patients cannot be deleted');
-  await hooks[mod.id]?.remove?.({ rec, user, tenant, mod }); await query('delete from records where id=$1', [rec.id]); await audit(query, tenant.id, { actor: user.sub, action: 'delete', module: mod.id, target: rec.id });
+  const after = [];
+  await tx(async ({ query: q }) => {
+    const rec = (await q('select * from records where id::text=$1 and tenant_id=$2 and module=$3 for update', [id, tenant.id, mod.id])).rows[0]; if (!rec || !rowVisible(user, rec)) throw fail(404, 'Not found');
+    if (rec.data.paid) throw fail(409, 'Paid records cannot be deleted'); if (mod.id === 'hosp' && rec.data.kind === 'patient' && rec.status === 1) throw fail(409, 'Admitted patients cannot be deleted');
+    await hooks[mod.id]?.remove?.({ ...mkCtx(q, tenant, user, mod, after), rec }); await q('delete from records where id=$1', [rec.id]); await audit(q, tenant.id, { actor: user.sub, action: 'delete', module: mod.id, target: rec.id });
+  });
+  after.forEach(f => f());
 }
 resources.delete('/:mod/records/:rid', modPerm('delete'), h(async (q, r) => { await deleteRecord({ ...ctxOf(q), id: q.params.rid }); r.status(204).end(); }));
-resources.get('/pm/progress', h(async (q, r) => { const t = (await listRecords({ ...ctxOf(q) })).filter(x => !x.data.kind); const done = new Set(t.filter(x => x.status === 2).map(x => x.id));
-  r.json({ total: t.length, done: done.size, percent: t.length ? Math.round(100 * done.size / t.length) : 0, blocked: t.filter(x => x.status === 0 && x.data.dependsOn && !done.has(x.data.dependsOn)).length }); }));
+resources.get('/pm/progress', h(async (q, r) => {
+  const [taskPage, sheetPage] = await Promise.all([
+    listPage({ ...ctxOf(q), limit: 1000, sort: 'title', order: 'asc' }),
+    listPage({ ...ctxOf(q), kind: 'timesheet', limit: 1000, sort: 'created', order: 'asc' }),
+  ]);
+  const tasks = taskPage.items.filter(item => !item.data.kind);
+  const sheets = sheetPage.items;
+  const taskById = new Map(tasks.map(task => [task.id, task]));
+  const done = new Set(tasks.filter(task => task.status === 2).map(task => task.id));
+  const hoursByTask = new Map();
+  const hoursByDate = new Map();
+  for (const sheet of sheets) {
+    hoursByTask.set(sheet.data.task, (hoursByTask.get(sheet.data.task) || 0) + Number(sheet.data.hours || 0));
+    hoursByDate.set(sheet.data.date, (hoursByDate.get(sheet.data.date) || 0) + Number(sheet.data.hours || 0));
+  }
+  const taskHours = tasks.map(task => {
+    const loggedH = Number(hoursByTask.get(task.id) || 0);
+    const estimateH = Number(task.data.estimateH || 0);
+    const dependency = task.data.dependsOn ? taskById.get(task.data.dependsOn) : null;
+    return {
+      id: task.id, title: task.title, status: task.status, assignee: task.data.assignee || '',
+      priority: task.data.priority || 'normal', milestone: task.data.milestone || '',
+      startDate: task.data.startDate || null, dueDate: task.data.dueDate || null,
+      estimateH: estimateH || null, loggedH,
+      remainingH: estimateH ? Math.max(0, estimateH - loggedH) : null,
+      percent: estimateH ? Math.round(100 * loggedH / estimateH) : null,
+      overBudget: estimateH > 0 && loggedH > estimateH,
+      blockedBy: dependency && dependency.status !== 2 ? dependency.title : null,
+    };
+  });
+  const plannedHours = taskHours.reduce((sum, task) => sum + (task.estimateH || 0), 0);
+  const loggedHours = sheets.reduce((sum, sheet) => sum + Number(sheet.data.hours || 0), 0);
+  const blocked = taskHours.filter(task => task.status < 2 && task.blockedBy).length;
+  const overdue = taskHours.filter(task => task.status !== 2 && task.dueDate && task.dueDate < new Date().toISOString().slice(0, 10)).length;
+  const dailyHours = [...hoursByDate].sort(([a], [b]) => a.localeCompare(b)).slice(-14).map(([date, hours]) => ({ date, hours }));
+  r.json({
+    total: tasks.length, done: done.size,
+    percent: tasks.length ? Math.round(100 * done.size / tasks.length) : 0,
+    blocked, overdue, unassigned: tasks.filter(task => !task.data.assignee).length,
+    plannedHours, loggedHours, remainingHours: Math.max(0, plannedHours - loggedHours),
+    timesheets: sheets.length, dailyHours, tasks: taskHours,
+  });
+}));
 resources.post('/dms/records/:rid/version', requirePerm('dms:create'), h(async (q, r) => { const cur = (await listRecords(ctxOf(q))).find(x => x.id === q.params.rid); if (!cur) return r.status(404).json({ title: 'Not found', status: 404 });
   r.status(201).json(await createRecord({ ...ctxOf(q), input: { title: cur.title, detail: cur.detail, data: { ...cur.data, version: (cur.data.version || 1) + 1, previousId: cur.id, approvedBy: undefined, approvedAt: undefined } } })); }));
 

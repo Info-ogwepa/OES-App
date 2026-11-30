@@ -15,13 +15,20 @@ admin.post('/auth/mfa/setup', auth, h(async (q, r) => r.json(await mfaSetup(q.us
 admin.post('/auth/mfa/enable', auth, h(async (q, r) => r.json(await mfaEnable(q.user, String(q.body?.code)))));
 admin.get('/admin/permissions', auth, requirePerm('admin:roles', 'admin:users'), (q, r) => r.json({ permissions: ALL_PERMS }));
 admin.patch('/admin/organization', auth, requirePerm('admin:users'), h(async (q, r) => {
-  const b = z.object({ name: z.string().min(1).max(80).optional(), logoUrl: z.string().url().max(1000).or(z.literal('')).optional(), accent: z.string().regex(/^#[0-9a-f]{6}$/i).optional(), locale: z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/).optional(), currency: z.string().regex(/^[A-Z]{3}$/).optional(), callRecording: z.boolean().optional() }).parse(q.body);
-  const fields = { name: b.name, logo_url: b.logoUrl || null, accent: b.accent, locale: b.locale, currency: b.currency, call_recording: b.callRecording };
-  await query('update tenants set name=coalesce($1,name),logo_url=coalesce($2,logo_url),accent=coalesce($3,accent),locale=coalesce($4,locale),currency=coalesce($5,currency) where id=$6', [fields.name ?? null, fields.logo_url ?? null, fields.accent ?? null, fields.locale ?? null, fields.currency ?? null, q.tenant.id]);
+  const locale = z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/).refine(value =>
+    Intl.NumberFormat.supportedLocalesOf([value]).length > 0);
+  const currencies = new Set(Intl.supportedValuesOf('currency'));
+  const currency = z.string().regex(/^[A-Z]{3}$/).refine(value => currencies.has(value));
+  const timeZone = z.string().min(1).max(64).refine(value => {
+    try { new Intl.DateTimeFormat('en', { timeZone: value }); return true; } catch { return false; }
+  });
+  const b = z.object({ name: z.string().min(1).max(80).optional(), logoUrl: z.string().url().max(1000).or(z.literal('')).optional(), accent: z.string().regex(/^#[0-9a-f]{6}$/i).optional(), locale: locale.optional(), currency: currency.optional(), timeZone: timeZone.optional(), callRecording: z.boolean().optional() }).parse(q.body);
+  const fields = { name: b.name, logo_url: b.logoUrl || null, accent: b.accent, locale: b.locale, currency: b.currency, time_zone: b.timeZone, call_recording: b.callRecording };
+  await query('update tenants set name=coalesce($1,name),logo_url=coalesce($2,logo_url),accent=coalesce($3,accent),locale=coalesce($4,locale),currency=coalesce($5,currency),time_zone=coalesce($6,time_zone) where id=$7', [fields.name ?? null, fields.logo_url ?? null, fields.accent ?? null, fields.locale ?? null, fields.currency ?? null, fields.time_zone ?? null, q.tenant.id]);
   if (b.callRecording !== undefined) await query(b.callRecording
     ? 'update tenants set call_recording=true where id=$1'
     : 'update tenants set call_recording=false where id=$1', [q.tenant.id]);
-  const x = (await query('select id,name,logo_url "logoUrl",accent,locale,currency,call_recording "callRecording" from tenants where id=$1', [q.tenant.id])).rows[0];
+  const x = (await query('select id,name,logo_url "logoUrl",accent,locale,currency,time_zone "timeZone",call_recording "callRecording" from tenants where id=$1', [q.tenant.id])).rows[0];
   await audit(query, q.tenant.id, { actor: q.user.sub, action: 'organization.update', meta: b }); r.json(x);
 }));
 admin.get('/admin/users', auth, requirePerm('admin:users'), h(async (q, r) => r.json((await query('select id,email,name,role,active,mfa_enabled "mfa",(locked_until>now()) "locked",created_at "createdAt" from users where tenant_id=$1 order by created_at', [q.tenant.id])).rows)));

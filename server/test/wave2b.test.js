@@ -49,6 +49,7 @@ test('Organization admins customize module fields, workflow labels and dashboard
   assert.deepEqual(saved.json, config);
   const modules = (await call('/api/v1/modules', { token: a.token })).json;
   assert.equal(modules.length, 22);
+  assert.deepEqual(modules.map(x => x.page), modules.map(x => `/#/modules/${x.id}`));
   const module = modules.find(x => x.id === 'cms');
   assert.deepEqual(module.statuses, config.statusLabels);
   assert.deepEqual(module.customization.dashboard, config.dashboard);
@@ -108,10 +109,10 @@ test('School: attendance, timetable clashes, fees block graduation', async () =>
 });
 
 test('Content: revisions and restore; scheduled publishing and SLA escalation jobs', async () => {
-  const { call, reg, mk, patch, get, notes } = t, a = await reg('cms2'), pg = (await mk('cms', a.token, 'Home', { slug: 'home', body: 'v1' })).json; await patch('cms', pg.id, a.token, { data: { body: 'v2' } }); const v3 = (await patch('cms', pg.id, a.token, { data: { body: 'v3' } })).json; assert.deepEqual(v3.data.revisions.map(r => r.body), ['v2', 'v1']);
+  const { call, reg, mk, patch, get, notes } = t, a = await reg('cms2'), pg = (await mk('cms', a.token, 'Home', { slug: 'home', body: 'v1' })).json; assert.equal((await call('/api/v1/cms/records?kind=page', { token: a.token })).json.total, 1); await patch('cms', pg.id, a.token, { data: { body: 'v2' } }); const v3 = (await patch('cms', pg.id, a.token, { data: { body: 'v3' } })).json; assert.deepEqual(v3.data.revisions.map(r => r.body), ['v2', 'v1']);
   assert.equal((await call(`/api/v1/cms/records/${pg.id}/restore`, { method: 'POST', token: a.token, body: { index: 1 } })).json.data.body, 'v1'); assert.equal((await call(`/api/v1/cms/records/${pg.id}/restore`, { method: 'POST', token: a.token, body: { index: 9 } })).status, 404);
   const today = new Date().toISOString().slice(0, 10), sc = (await mk('cms', a.token, 'Sched', { slug: 'sched', publishAt: today })).json; assert.equal((await patch('cms', sc.id, a.token, { status: 1 })).status, 200);
-  const tk = (await mk('help', a.token, 'Outage', { priority: 'normal' })).json; await patch('help', tk.id, a.token, { data: { slaDue: '2020-01-01T00:00:00.000Z' } }); const j = (await call('/api/v1/admin/jobs/run', { method: 'POST', token: a.token })).json; assert.deepEqual([j.cmsPublished, j.ticketsEscalated], [1, 1]);
+  const tk = (await mk('help', a.token, 'Outage', { priority: 'normal' })).json; assert.equal((await call('/api/v1/help/records?kind=ticket', { token: a.token })).json.total, 1, 'ticket queue includes untyped support records'); await patch('help', tk.id, a.token, { data: { slaDue: '2020-01-01T00:00:00.000Z' } }); const j = (await call('/api/v1/admin/jobs/run', { method: 'POST', token: a.token })).json; assert.deepEqual([j.cmsPublished, j.ticketsEscalated], [1, 1]);
   assert.equal((await get('cms', sc.id, a.token)).status, 2); const e = await get('help', tk.id, a.token); assert.deepEqual([e.data.escalated, e.data.priority], [true, 'urgent']); assert.ok((await notes(a.token)).some(n => /SLA breached: Outage/.test(n)));
 });
 
