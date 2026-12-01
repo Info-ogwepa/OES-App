@@ -145,8 +145,13 @@ resources.get('/pm/progress', h(async (q, r) => {
     timesheets: sheets.length, dailyHours, tasks: taskHours,
   });
 }));
-resources.post('/dms/records/:rid/version', requirePerm('dms:create'), h(async (q, r) => { const cur = (await listRecords(ctxOf(q))).find(x => x.id === q.params.rid); if (!cur) return r.status(404).json({ title: 'Not found', status: 404 });
-  r.status(201).json(await createRecord({ ...ctxOf(q), input: { title: cur.title, detail: cur.detail, data: { ...cur.data, version: (cur.data.version || 1) + 1, previousId: cur.id, approvedBy: undefined, approvedAt: undefined } } })); }));
+resources.post('/dms/records/:rid/version', requirePerm('dms:create'), h(async (q, r) => {
+  const cur = (await listRecords(ctxOf(q))).find(x => x.id === q.params.rid);
+  if (!cur) return r.status(404).json({ title: 'Not found', status: 404 });
+  const data = { ...cur.data, version: (cur.data.version || 1) + 1, previousId: cur.id };
+  for (const key of ['checksum', 'text', 'file', 'approvals', 'lockedBy', 'autoTags', 'wordCount', 'sensitive', 'autoClassified', 'favorites', 'recycled', 'recycledAt', 'recycledBy', 'restoredAt', 'restoredBy']) delete data[key];
+  r.status(201).json(await createRecord({ ...ctxOf(q), input: { title: cur.title, detail: cur.detail, data } }));
+}));
 
 // ---- production-depth features shared by every module ----
 const csvCell = (v) => { let t = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };

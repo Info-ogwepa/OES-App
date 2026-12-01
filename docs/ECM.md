@@ -10,7 +10,7 @@ Enterprise content management is built into the DMS module; it is not a separate
 - Review workflows with four-eyes approvals, editing locks, share links, favorites, version chains and diffs.
 - Recycle and restore controls, retention governance, and a dashboard for approvals, overdue records, upcoming retention, legal holds, locked files, and unindexed uploads.
 
-The document details panel in DMS exposes file upload/download and lifecycle actions. The integrated repository search calls `GET /api/v1/dms/search`; selecting a result opens the same DMS record details and actions.
+Create a document from the DMS record form and attach its initial file in the same step. The document details panel exposes upload/download, new-version creation, and lifecycle actions. The integrated repository search calls `GET /api/v1/dms/search`; selecting a result opens the same DMS record details and actions.
 
 ## Implementation and deployment
 

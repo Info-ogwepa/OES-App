@@ -3,7 +3,7 @@ import ModuleWorkspace from './ModuleWorkspace.jsx';
 import { formatNumber } from './formatters.js';
 
 export const fields = {
-  document: ['name', 'classification', 'retainUntil', 'category', 'requiredApprovals', 'text', 'tags', 'checksum', 'legalHold'],
+  document: ['name', 'classification', 'retainUntil', 'category', 'requiredApprovals', 'text', 'tags', 'legalHold'],
 };
 
 const definition = {
@@ -103,7 +103,7 @@ export default function DmsPage({ module, state, can, api, onOpenRecord }) {
       <div className="crm-board-head">
         <div><h3>Enterprise content workspace</h3><span className="note">Manage documents here with the OES account, permissions, API and database.</span></div>
       </div>
-      <p className="note">Upload files from a document record to run extraction and indexing, then manage approvals, versions, locks, sharing, retention and legal holds in its details.</p>
+      <p className="note">Create a document and attach its initial file in one step. Add revisions from its details, then manage approvals, locks, sharing, retention and legal holds there.</p>
     </section>
     <ModuleWorkspace definition={definition} module={module} state={state} can={can}
       dashboard={<><Governance state={state} /><ContentSearch api={api} onOpenRecord={onOpenRecord} /></>} />
