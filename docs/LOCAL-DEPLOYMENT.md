@@ -29,6 +29,8 @@ Block outbound internet on the server's firewall if you want a guaranteed air-ga
 6. Power and storage: use a UPS, SSD/RAID, and copy `data/backups` to a NAS or USB disk. Test a restore on a spare machine.
 7. Video calls work peer-to-peer on one LAN with no internet (STUN is unnecessary on a flat LAN). For many participants, run a local LiveKit server.
 
+The DMS/ECM workspace uses the same OES API, PostgreSQL database, and `data/files` storage as the rest of the application. Include `data/files` in backup and restore drills. Configure `OES_AV_COMMAND` to use a maintained local malware scanner in production.
+
 ## Honest limits
 - Multi-branch replication is implemented and covered by a two-process integration test. It is not production-validated here; read [the replication limitations](VIRTUALIZATION.md#operational-limits-read-before-go-live), including stock merge and seeding constraints, before using it.
 - Offline devices can create and advance records; operations needing live server logic (e.g. availability checks) are validated when they sync, so some may be rejected then.

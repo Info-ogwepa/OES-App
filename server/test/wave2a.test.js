@@ -11,6 +11,9 @@ test('Documents: content intelligence, locks, multi-approval, share links, full-
   assert.equal((await doc(a.token, 'Copy', { text: 'x', checksum: 'abc12345' })).status, 409, 'duplicate content'); assert.equal((await doc(s1, 'Secret', { classification: 'secret' })).status, 403, 'needs dms:classified');
   assert.equal((await t.list('dms', s1)).some(d => d.id === rich.id), false, 'confidential hidden from staff'); assert.equal((await call(`/api/v1/dms/records/${rich.id}`, { token: s1 })).status, 404);
   const memo = (await doc(a.token, 'Memo', { text: 'Quarterly revenue forecast shows growth in the northern region.\nSecond line.', requiredApprovals: 2 })).json;
+  assert.equal((await call(`/api/v1/dms/records/${memo.id}`, { token: s1 })).json.id, memo.id, 'search results can be opened by id');
+  const otherTenant = await reg('docs-other-tenant');
+  assert.equal((await call(`/api/v1/dms/records/${memo.id}`, { token: otherTenant.token })).status, 404, 'record lookup is tenant scoped');
   assert.equal((await call(`/api/v1/dms/records/${memo.id}/lock`, { method: 'POST', token: s1 })).status, 200); assert.equal((await call(`/api/v1/dms/records/${memo.id}/lock`, { method: 'POST', token: s2 })).status, 409);
   assert.equal((await patch('dms', memo.id, s2, { title: 'Hijack' })).status, 409, 'locked by someone else'); assert.equal((await call(`/api/v1/dms/records/${memo.id}/unlock`, { method: 'POST', token: s2 })).status, 403); assert.equal((await call(`/api/v1/dms/records/${memo.id}/unlock`, { method: 'POST', token: s1 })).status, 200);
   await patch('dms', memo.id, a.token, { status: 1 }); const A = (tok) => call(`/api/v1/dms/records/${memo.id}/approve`, { method: 'POST', token: tok });

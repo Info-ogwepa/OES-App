@@ -2,5 +2,7 @@
 # HTTPS is required for installing the PWA, offline mode (service worker), camera and microphone on devices other than localhost.
 oes.local, :443 {
 	tls internal
-	reverse_proxy api:3000
+	handle {
+		reverse_proxy api:3000
+	}
 }

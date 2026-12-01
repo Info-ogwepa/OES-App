@@ -84,7 +84,12 @@ resources.get('/:mod/records', h(async (q, r) => {
   r.json({ statuses: customization.statusLabels, ...page });
 }));
 resources.post('/:mod/records', h(async (q, r) => r.status(201).json(await createRecord({ ...ctxOf(q), input: q.body }))));
-resources.get('/:mod/records/:rid', h(async (q, r) => { const x = (await listRecords(ctxOf(q))).find(i => i.id === q.params.rid); x ? r.json(x) : r.status(404).json({ title: 'Not found', status: 404 }); }));
+resources.get('/:mod/records/:rid', h(async (q, r) => {
+  if (!has(q.user, `${q.module.id}:read`)) throw fail(403, 'Forbidden');
+  const row = (await query('select * from records where id::text=$1 and tenant_id=$2 and module=$3', [q.params.rid, q.tenant.id, q.module.id])).rows[0];
+  if (!row || !rowVisible(q.user, row) || !rowOwned(q.user, row)) return r.status(404).json({ title: 'Not found', status: 404 });
+  r.json(mapRow(row));
+}));
 resources.patch('/:mod/records/:rid', modPerm('update'), h(async (q, r) => r.json(await updateRecord({ ...ctxOf(q), id: q.params.rid, input: q.body }))));
 export async function deleteRecord({ tenant, user, mod, id }) {
   if (!has(user, `${mod.id}:delete`)) throw fail(403, 'Forbidden');

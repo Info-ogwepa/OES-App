@@ -36,7 +36,7 @@ export const moduleKinds = {
   fleet: fleetFields, mfg: mfgFields, mem: memFields, estate: estateFields,
 };
 
-export default function ModulePage({ module, state, can }) {
-  const Page = pages[module?.id];
-  return Page ? <Page module={module} state={state} can={can} /> : null;
+export default function ModulePage(props) {
+  const Page = pages[props.module?.id];
+  return Page ? <Page {...props} /> : null;
 }

@@ -3,9 +3,12 @@
 Working foundation of the OES PRD v2.0: multi-tenant API, 22-module registry, generic resource engine,
 RBAC, audit log, live chat + presence + typing, WebRTC signalling for video, and a pluggable AI assistant.
 
+The DMS module includes the integrated ECM workspace on the existing React/Vite, Express and PostgreSQL stack. See [docs/ECM.md](./docs/ECM.md) for its capabilities and API locations.
+
 ## v0.3 additions
 - **Rules for all 22 modules** (domain.js + domain2.js): CRM deals, DMS four-eyes/immutability/retention/versions, school classes and grades, CMS scheduling, restaurant tables and service charge, HR leave balance and payroll, project dependencies, real-estate leases, fleet trips and servicing, manufacturing BOM/stock, membership giving tiers.
 - **Local-first:** `OES_MODE=local`, local LLM (`LOCAL_LLM_URL`), manual payments, scheduled local backups, backup/restore, offline sync API, installable offline PWA, `docker-compose.local.yml` + Caddy HTTPS. See docs/LOCAL-DEPLOYMENT.md.
+- **Integrated DMS/ECM:** secure file uploads, extraction and OCR, full-text search, version history and diffs, approvals, locks, favorites, shares, retention, legal holds, and recycle/restore, using OES tenant permissions and storage.
 - **Innovation:** live insights, activity analytics, global search + command palette (Ctrl/Cmd+K), voice input and read-aloud, offline queue with conflict detection.
 
 ## v0.4 additions
